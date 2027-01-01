@@ -35,7 +35,7 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
-const KEY = 'gullak365';
+const KEY = 'tinysavings';
 const GOAL = 66795;
 const TABS = [
   { id: 'today', label: 'Today', title: 'Tiny Savings', icon: PiggyBank },
@@ -54,6 +54,30 @@ const iso = (d) =>
 const dayNo = (s) => Date.parse(s + 'T00:00:00Z') / 864e5;
 const warn = (ok) =>
   ok ? '' : ' This browser couldn’t store it, so copy a backup from the Backup tab.';
+
+function triggerErrorFeedback() {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    navigator.vibrate([80, 40, 80]);
+  }
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(180, ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(120, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.17);
+  } catch {
+    // Ignore audio errors if blocked by browser
+  }
+}
 
 function isValidPicks(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
@@ -223,6 +247,7 @@ export default function App() {
       })
     : 'Pick a date';
   const hasValidAmount = Number.isInteger(sel) && sel >= 1 && sel <= 365;
+  const isOverMax = amt !== '' && Number(amt) > 365;
   const saveLabel = hasValidAmount ? `Save ₹${sel}` : 'Save amount';
   const activeTabMeta = TABS.find((t) => t.id === tab) || TABS[0];
 
@@ -449,7 +474,10 @@ export default function App() {
                   <div className="relative">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-2xl font-bold text-muted-foreground/70"
+                      className={cn(
+                        'pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-2xl font-bold transition-colors',
+                        isOverMax ? 'text-destructive' : 'text-muted-foreground/70'
+                      )}
                     >
                       ₹
                     </span>
@@ -460,14 +488,33 @@ export default function App() {
                       max="365"
                       inputMode="numeric"
                       placeholder="1–365"
+                      aria-invalid={isOverMax}
                       value={amt}
                       onChange={(e) => {
-                        setAmt(e.target.value);
-                        setNotice(null);
+                        const nextVal = e.target.value;
+                        const wasOver = amt !== '' && Number(amt) > 365;
+                        const nowOver = nextVal !== '' && Number(nextVal) > 365;
+                        setAmt(nextVal);
+                        if (nowOver) {
+                          if (!wasOver) triggerErrorFeedback();
+                          setNotice({ tone: 'error', text: 'Amount can’t be more than ₹365.' });
+                        } else {
+                          setNotice(null);
+                        }
                       }}
-                      className="h-16 rounded-2xl border-transparent bg-muted/65 pr-4 pl-10 text-center text-3xl font-extrabold tracking-tight tabular-nums transition-colors focus-visible:bg-white focus-visible:ring-primary/30"
+                      className={cn(
+                        'h-16 rounded-2xl pr-4 pl-10 text-center text-3xl font-extrabold tracking-tight tabular-nums transition-colors',
+                        isOverMax
+                          ? 'border-destructive bg-destructive/8 text-destructive ring-2 ring-destructive/20 focus-visible:border-destructive focus-visible:bg-destructive/5 focus-visible:ring-destructive/30'
+                          : 'border-transparent bg-muted/65 focus-visible:bg-white focus-visible:ring-primary/30'
+                      )}
                     />
                   </div>
+                  {isOverMax && (
+                    <p className="animate-pop-in text-center text-xs font-semibold text-destructive">
+                      Maximum allowed is ₹365.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
