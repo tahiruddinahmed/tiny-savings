@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
@@ -7,6 +8,7 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronRight,
   Copy,
   DatabaseBackup,
   Flame,
@@ -34,14 +36,15 @@ import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import MonthDetails from './MonthDetails.jsx';
 
 const KEY = 'tinysavings';
 const GOAL = 66795;
 const TABS = [
-  { id: 'today', label: 'Today', title: 'Tiny Savings', icon: PiggyBank },
-  { id: 'numbers', label: 'Numbers', title: 'Numbers', icon: Grid3x3 },
-  { id: 'stats', label: 'Stats', title: 'Stats', icon: BarChart3 },
-  { id: 'backup', label: 'Backup', title: 'Backup', icon: DatabaseBackup },
+  { id: 'today', path: '/', label: 'Today', title: 'Tiny Savings', icon: PiggyBank },
+  { id: 'numbers', path: '/numbers', label: 'Numbers', title: 'Numbers', icon: Grid3x3 },
+  { id: 'stats', path: '/stats', label: 'Stats', title: 'Stats', icon: BarChart3 },
+  { id: 'backup', path: '/backup', label: 'Backup', title: 'Backup', icon: DatabaseBackup },
 ];
 
 const money = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -103,11 +106,6 @@ function loadInitial() {
   }
 }
 
-function getTabFromHash() {
-  const h = window.location.hash.slice(1);
-  return TABS.some((t) => t.id === h) ? h : 'today';
-}
-
 const NUMBERS = Array.from({ length: 365 }, (_, i) => i + 1);
 
 function StatusBanner({ notice }) {
@@ -135,11 +133,17 @@ function StatusBanner({ notice }) {
 
 export default function App() {
   const initial = useMemo(loadInitial, []);
-  const today = iso(new Date());
+  const location = useLocation();
+  const routerNavigate = useNavigate();
+  const startOfToday = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, []);
+  const today = iso(startOfToday);
 
   const [picks, setPicks] = useState(initial.picks);
   const [canSave, setCanSave] = useState(initial.canSave);
-  const [tab, setTab] = useState(getTabFromHash);
   const [amt, setAmt] = useState('');
   const [date, setDate] = useState(today);
   const [dateOpen, setDateOpen] = useState(false);
@@ -157,22 +161,26 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const backupRef = useRef(null);
 
+  const pathname = location.pathname;
+  const tab = pathname.startsWith('/numbers')
+    ? 'numbers'
+    : pathname.startsWith('/stats')
+      ? 'stats'
+      : pathname.startsWith('/backup')
+        ? 'backup'
+        : 'today';
+
   useEffect(() => {
-    const onHashChange = () => {
-      setTab(getTabFromHash());
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname]);
 
   const navigate = (nextTab) => {
-    if (window.location.hash.slice(1) === nextTab) {
-      setTab(nextTab);
+    const target = TABS.find((t) => t.id === nextTab)?.path || '/';
+    if (pathname === target) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    window.location.hash = nextTab;
+    routerNavigate(target);
   };
 
   const store = (nextPicks, allowSave = canSave) => {
@@ -253,8 +261,8 @@ export default function App() {
 
   const handleSave = () => {
     const n = Number(amt);
-    if (!date || date > iso(new Date())) {
-      return setNotice({ tone: 'error', text: 'Choose today or an earlier date.' });
+    if (!date || date < iso(startOfToday)) {
+      return setNotice({ tone: 'error', text: 'Choose today or a future date.' });
     }
     if (!Number.isInteger(n) || n < 1 || n > 365) {
       return setNotice({ tone: 'error', text: 'Enter a whole number from 1 to 365.' });
@@ -427,8 +435,11 @@ export default function App() {
 
       {/* Scrollable view content */}
       <main className="flex-1 px-4 pt-4 pb-28">
-        {tab === 'today' && (
-          <section key="today" className="animate-tab-in space-y-3.5">
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <section key="today" className="animate-tab-in space-y-3.5">
             {/* Hero Balance Card */}
             <Card className="overflow-hidden border-primary/10 bg-gradient-to-br from-white via-white to-[#fdf4ef] py-5 shadow-sm">
               <CardContent className="space-y-3 px-5">
@@ -546,7 +557,8 @@ export default function App() {
                       <DateCalendar
                         mode="single"
                         selected={selectedDate}
-                        disabled={{ after: new Date() }}
+                        disabled={{ before: startOfToday }}
+                        className="[--cell-size:--spacing(9)]"
                         onSelect={(d) => {
                           if (!d) return;
                           setDate(iso(d));
@@ -578,7 +590,7 @@ export default function App() {
                     Pick for me
                   </Button>
 
-                  {picks[date] && (
+                  {/* {picks[date] && (
                     <Button
                       size="lg"
                       variant="destructive"
@@ -588,17 +600,20 @@ export default function App() {
                       <Trash2 className="size-4" />
                       Remove ₹{picks[date]} from this date
                     </Button>
-                  )}
+                  )} */}
                 </div>
 
                 <StatusBanner notice={notice} />
               </CardContent>
             </Card>
           </section>
-        )}
+            }
+          />
 
-        {tab === 'numbers' && (
-          <section key="numbers" className="animate-tab-in space-y-3.5">
+          <Route
+            path="/numbers"
+            element={
+              <section key="numbers" className="animate-tab-in space-y-3.5">
             <Card className="border-border/70 py-3.5 shadow-sm">
               <CardContent className="flex items-center justify-between gap-2 px-4">
                 <p className="text-xs font-medium text-muted-foreground">
@@ -644,10 +659,13 @@ export default function App() {
               })}
             </div>
           </section>
-        )}
+            }
+          />
 
-        {tab === 'stats' && (
-          <section key="stats" className="animate-tab-in space-y-3.5">
+          <Route
+            path="/stats"
+            element={
+              <section key="stats" className="animate-tab-in space-y-3.5">
             <div className="grid grid-cols-2 gap-3">
               <Card className="border-0 bg-gradient-to-br from-primary to-[#c45638] py-4 text-primary-foreground shadow-md shadow-primary/20">
                 <CardContent className="space-y-1 px-4">
@@ -715,15 +733,19 @@ export default function App() {
               <h2 className="px-1 text-xs font-bold tracking-wider text-muted-foreground uppercase">
                 By month
               </h2>
-              <Card className="border-border/70 py-4 shadow-sm">
-                <CardContent className="space-y-3 px-4">
+              <Card className="border-border/70 py-2 shadow-sm">
+                <CardContent className="space-y-1 px-2">
                   {stats.months.length ? (
                     stats.months.map((m) => (
-                      <div
+                      <button
                         key={m.key}
-                        className="grid grid-cols-[72px_1fr_68px] items-center gap-3 text-xs"
+                        type="button"
+                        onClick={() => routerNavigate(`/stats/${m.key}`)}
+                        className="group grid w-full grid-cols-[72px_1fr_68px_16px] items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-xs transition-all duration-150 outline-none hover:bg-secondary/60 focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.985]"
                       >
-                        <span className="font-semibold text-muted-foreground">{m.name}</span>
+                        <span className="font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
+                          {m.name}
+                        </span>
                         <div className="h-2.5 overflow-hidden rounded-full bg-muted">
                           <div
                             className="h-full rounded-full bg-primary transition-all duration-700 ease-out"
@@ -733,7 +755,8 @@ export default function App() {
                         <span className="text-right font-bold text-foreground tabular-nums">
                           {money(m.value)}
                         </span>
-                      </div>
+                        <ChevronRight className="size-4 text-muted-foreground/70 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary" />
+                      </button>
                     ))
                   ) : (
                     <div className="flex flex-col items-center gap-2 py-6 text-center">
@@ -749,10 +772,15 @@ export default function App() {
               </Card>
             </div>
           </section>
-        )}
+            }
+          />
 
-        {tab === 'backup' && (
-          <section key="backup" className="animate-tab-in space-y-3.5">
+          <Route path="/stats/:monthKey" element={<MonthDetails picks={picks} />} />
+
+          <Route
+            path="/backup"
+            element={
+              <section key="backup" className="animate-tab-in space-y-3.5">
             <Card className="border-border/70 py-5 shadow-sm">
               <CardContent className="space-y-4 px-5">
                 <div className="flex items-start gap-3">
@@ -811,7 +839,11 @@ export default function App() {
               </CardContent>
             </Card>
           </section>
-        )}
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
       {/* Fixed bottom tab navigation */}
