@@ -9,8 +9,10 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  Code2,
   Copy,
   DatabaseBackup,
+  ExternalLink,
   Flame,
   Gauge,
   Grid3x3,
@@ -18,6 +20,7 @@ import {
   Info,
   PiggyBank,
   RotateCcw,
+  Settings,
   ShieldCheck,
   Shuffle,
   Target,
@@ -44,7 +47,7 @@ const TABS = [
   { id: 'today', path: '/', label: 'Today', title: 'Tiny Savings', icon: PiggyBank },
   { id: 'numbers', path: '/numbers', label: 'Numbers', title: 'Numbers', icon: Grid3x3 },
   { id: 'stats', path: '/stats', label: 'Stats', title: 'Stats', icon: BarChart3 },
-  { id: 'backup', path: '/backup', label: 'Backup', title: 'Backup', icon: DatabaseBackup },
+  { id: 'settings', path: '/settings', label: 'Settings', title: 'Settings', icon: Settings },
 ];
 
 const money = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -135,10 +138,14 @@ export default function App() {
   const initial = useMemo(loadInitial, []);
   const location = useLocation();
   const routerNavigate = useNavigate();
-  const startOfToday = useMemo(() => {
+  const { startOfToday, startOfMonth, endOfMonth } = useMemo(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
-    return d;
+    return {
+      startOfToday: d,
+      startOfMonth: new Date(d.getFullYear(), d.getMonth(), 1),
+      endOfMonth: new Date(d.getFullYear(), d.getMonth() + 1, 0),
+    };
   }, []);
   const today = iso(startOfToday);
 
@@ -166,8 +173,8 @@ export default function App() {
     ? 'numbers'
     : pathname.startsWith('/stats')
       ? 'stats'
-      : pathname.startsWith('/backup')
-        ? 'backup'
+      : pathname.startsWith('/settings') || pathname.startsWith('/backup')
+        ? 'settings'
         : 'today';
 
   useEffect(() => {
@@ -261,8 +268,8 @@ export default function App() {
 
   const handleSave = () => {
     const n = Number(amt);
-    if (!date || date < iso(startOfToday)) {
-      return setNotice({ tone: 'error', text: 'Choose today or a future date.' });
+    if (!date || date < iso(startOfMonth) || date > iso(endOfMonth)) {
+      return setNotice({ tone: 'error', text: 'Choose a date in the current month.' });
     }
     if (!Number.isInteger(n) || n < 1 || n > 365) {
       return setNotice({ tone: 'error', text: 'Enter a whole number from 1 to 365.' });
@@ -557,7 +564,7 @@ export default function App() {
                       <DateCalendar
                         mode="single"
                         selected={selectedDate}
-                        disabled={{ before: startOfToday }}
+                        disabled={{ before: startOfMonth, after: endOfMonth }}
                         className="[--cell-size:--spacing(9)]"
                         onSelect={(d) => {
                           if (!d) return;
@@ -778,9 +785,9 @@ export default function App() {
           <Route path="/stats/:monthKey" element={<MonthDetails picks={picks} />} />
 
           <Route
-            path="/backup"
+            path="/settings"
             element={
-              <section key="backup" className="animate-tab-in space-y-3.5">
+              <section key="settings" className="animate-tab-in space-y-3.5">
             <Card className="border-border/70 py-5 shadow-sm">
               <CardContent className="space-y-4 px-5">
                 <div className="flex items-start gap-3">
@@ -838,10 +845,75 @@ export default function App() {
                 <StatusBanner notice={backupNotice} />
               </CardContent>
             </Card>
+
+            <div className="space-y-2 pt-1">
+              <h2 className="px-1 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                Connect with developer
+              </h2>
+              <Card className="overflow-hidden border-border/70 py-0 shadow-sm">
+                <CardContent className="p-0">
+                  <div className="flex items-center gap-3 px-4 py-3.5">
+                    <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+                      <Code2 className="size-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-foreground">
+                        Tahir Ahmed
+                      </div>
+                    </div>
+                  </div>
+
+                  <Separator className="bg-border/60" />
+
+                  <a
+                    href="https://github.com/tahiruddinahmed"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group flex items-center justify-between px-4 py-3 transition-colors outline-none hover:bg-secondary/50 focus-visible:bg-secondary/60 active:bg-secondary/80"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-9 items-center justify-center rounded-xl bg-muted/80 text-foreground transition-colors group-hover:bg-foreground group-hover:text-background">
+                        <svg viewBox="0 0 24 24" className="size-4.5 fill-current" aria-hidden="true">
+                          <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+                        </svg>
+                      </span>
+                      <div>
+                        <div className="text-sm font-semibold text-foreground">GitHub</div>
+                        <div className="text-xs text-muted-foreground">@tahiruddinahmed</div>
+                      </div>
+                    </div>
+                    <ExternalLink className="size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary" />
+                  </a>
+
+                  <Separator className="bg-border/60" />
+
+                  <a
+                    href="https://www.linkedin.com/in/tahiruddinahmed"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group flex items-center justify-between px-4 py-3 transition-colors outline-none hover:bg-secondary/50 focus-visible:bg-secondary/60 active:bg-secondary/80"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-9 items-center justify-center rounded-xl bg-[#0a66c2]/10 text-[#0a66c2] transition-colors group-hover:bg-[#0a66c2] group-hover:text-white">
+                        <svg viewBox="0 0 24 24" className="size-4.5 fill-current" aria-hidden="true">
+                          <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77Z" />
+                        </svg>
+                      </span>
+                      <div>
+                        <div className="text-sm font-semibold text-foreground">LinkedIn</div>
+                        <div className="text-xs text-muted-foreground">Connect on LinkedIn</div>
+                      </div>
+                    </div>
+                    <ExternalLink className="size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-primary" />
+                  </a>
+                </CardContent>
+              </Card>
+            </div>
           </section>
             }
           />
 
+          <Route path="/backup" element={<Navigate to="/settings" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
