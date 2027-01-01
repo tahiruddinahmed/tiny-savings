@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gullak 365 savings challenge</title>
+<meta name="claude:search" content="A 365-day money saving challenge. Pick an unused amount from 1 to 365 each day, mark it saved and watch the grid fill. Shows totals, streaks and a monthly chart, in a light mobile app layout with Today, Numbers, Stats and Backup tabs. Gullak means piggy bank.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f6fa;--card:#fff;--ink:#1c1d39;--mute:#65677f;--line:#e4e5ee;--clay:#a9452a;--tint:#f9ebe5;color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.45 Figtree,system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:16px 16px 104px}
+h1{font-size:1.5rem;margin:4px 0 16px}h2{font-size:1rem;margin:24px 0 8px}
+.view{display:none}.view.on{display:block;animation:in .28s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:12px}
+.mute{color:var(--mute);font-size:.9rem;margin:0}
+.big{font-size:2.6rem;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;width:0;background:var(--clay);transition:width .6s ease}
+label{display:block;font-size:.9rem;color:var(--mute)}
+input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid transparent;border-radius:12px;padding:10px 12px;width:100%}
+#amt{font-size:2.4rem;font-weight:800;text-align:center;margin:4px 0 12px}
+button{font:inherit;font-weight:700;color:var(--ink);background:var(--card);border:0;border-radius:14px;padding:12px;cursor:pointer;transition:transform .15s,background-color .25s,color .25s}
+button:active{transform:scale(.95)}
+.wide{display:block;width:100%;margin-top:10px}
+.main{background:var(--clay);color:#fff}.soft{background:var(--tint);color:var(--clay)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#msg,#bmsg{min-height:1.45em;margin:10px 0 0;text-align:center;font-size:.95rem}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+#grid button{padding:0;height:44px;border-radius:12px;font-size:.9rem;font-weight:500}
+#grid .done{background:var(--clay);color:#fff}
+#grid .sel{background:var(--tint);box-shadow:inset 0 0 0 2px var(--clay)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.duo .card{margin:0 0 12px}
+.num{font-size:2rem;font-weight:800;line-height:1.2}
+.streak{background:var(--tint);color:var(--clay)}
+.streak .mute{color:var(--clay)}
+dl{margin:0}
+dl div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+dl div:last-child{border:0}dt{color:var(--mute)}dd{margin:0;font-weight:700}
+.month{display:grid;grid-template-columns:72px 1fr 64px;gap:8px;align-items:center;font-size:.9rem}
+.month span:last-child{text-align:right}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav div{display:flex;max-width:424px;margin:auto;gap:4px}
+nav button{flex:1;color:var(--mute);padding:10px 4px}
+nav button[aria-current]{background:var(--tint);color:var(--clay)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section class="view" id="v-today">
+  <h1>Gullak 365</h1>
+  <div class="card">
+    <p class="mute">Total saved</p>
+    <div class="big" id="total"></div>
+    <div class="bar"><i id="fill"></i></div>
+    <p class="mute" id="sub"></p>
+  </div>
+  <div class="card">
+    <label>Amount in ₹<input type="number" id="amt" min="1" max="365" inputmode="numeric" placeholder="1–365"></label>
+    <label>Date<input type="date" id="date"></label>
+    <button class="main wide" id="save">Save amount</button>
+    <button class="soft wide" id="rand">Pick for me</button>
+    <button class="wide" id="undo" hidden>Remove this saving</button>
+    <p id="msg" role="status"></p>
+  </div>
+</section>
+<section class="view" id="v-numbers">
+  <h1>Numbers</h1>
+  <p class="mute" style="margin-bottom:12px">Tap a number to save it. Filled ones are done.</p>
+  <div id="grid"></div>
+</section>
+<section class="view" id="v-stats">
+  <h1>Stats</h1>
+  <div class="duo">
+    <div class="card streak"><div class="num" id="streak"></div><p class="mute">day streak</p></div>
+    <div class="card"><div class="num" id="count"></div><p class="mute">of 365 saved</p></div>
+  </div>
+  <div class="card"><dl id="stats"></dl></div>
+  <h2>By month</h2>
+  <div class="card" id="months"></div>
+</section>
+<section class="view" id="v-backup">
+  <h1>Backup</h1>
+  <div class="card">
+    <p class="mute">Your savings are stored only in this browser. Copy the backup and keep it somewhere safe.</p>
+    <textarea id="backup" rows="5" aria-label="Backup text" placeholder="Paste a backup here to restore it" style="margin-top:12px"></textarea>
+    <button class="main wide" id="export">Copy backup</button>
+    <button class="soft wide" id="import">Restore backup</button>
+    <p id="bmsg" role="status"></p>
+  </div>
+</section>
+</main>
+<nav aria-label="Sections"><div>
+  <button data-v="today">Today</button><button data-v="numbers">Numbers</button><button data-v="stats">Stats</button><button data-v="backup">Backup</button>
+</div></nav>
+<script>
+const KEY='gullak365',GOAL=66795,$=id=>document.getElementById(id);
+const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dayNo=s=>Date.parse(s+'T00:00:00Z')/864e5;
+let picks={},canSave=true,pendingRestore='';
+
+function valid(p){
+  if(!p||typeof p!=='object'||Array.isArray(p))return false;
+  const v=Object.values(p);
+  return Object.keys(p).every(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&!isNaN(dayNo(k)))
+    &&v.every(n=>Number.isInteger(n)&&n>=1&&n<=365)&&new Set(v).size===v.length;
+}
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw){const p=JSON.parse(raw).picks;if(!valid(p))throw 0;picks=p;}
+}catch(e){canSave=false;}
+
+function store(){
+  if(!canSave)return false;
+  try{localStorage.setItem(KEY,JSON.stringify({picks}));return true;}catch(e){return false;}
+}
+const dateOf=n=>Object.keys(picks).find(d=>picks[d]===n);
+const say=t=>$('msg').textContent=t;
+const warn=ok=>ok?'':' This browser couldn’t store it, so copy a backup from the Backup tab.';
+
+const tabs=['today','numbers','stats','backup'];
+function show(){
+  const v=tabs.includes(location.hash.slice(1))?location.hash.slice(1):'today';
+  tabs.forEach(t=>$('v-'+t).classList.toggle('on',t===v));
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>location.hash=b.dataset.v);
+addEventListener('hashchange',show);
+
+for(let n=1;n<=365;n++){
+  const b=document.createElement('button');
+  b.textContent=n;
+  b.onclick=()=>{
+    const d=dateOf(n);
+    if(d)$('date').value=d;
+    else if(picks[$('date').value])$('date').value=iso(new Date());
+    $('amt').value=n;
+    render();
+    say(d?'₹'+n+' was saved on '+d+'.':picks[$('date').value]?'This date already has a pick. Choose another date.':'₹'+n+' selected. Tap Save to confirm.');
+    location.hash='today';
+  };
+  $('grid').append(b);
+}
+
+function render(){
+  const dates=Object.keys(picks).sort(),vals=Object.values(picks);
+  const total=vals.reduce((a,b)=>a+b,0),count=vals.length,left=365-count;
+  $('total').textContent=money(total);
+  $('sub').textContent=(total/GOAL*100).toFixed(1)+'% of '+money(GOAL);
+  $('fill').style.width=total/GOAL*100+'%';
+
+  const used=new Set(vals),sel=+$('amt').value;
+  [...$('grid').children].forEach((b,i)=>{
+    const done=used.has(i+1);
+    b.className=done?'done':sel===i+1?'sel':'';
+    b.setAttribute('aria-label','₹'+(i+1)+(done?', saved':''));
+  });
+  $('undo').hidden=!picks[$('date').value];
+  $('save').textContent=sel>=1&&sel<=365&&Number.isInteger(sel)?'Save ₹'+sel:'Save amount';
+
+  let run=0,best=0,prev=null;
+  dates.forEach(d=>{run=prev!==null&&dayNo(d)-prev===1?run+1:1;prev=dayNo(d);best=Math.max(best,run);});
+  const streak=prev!==null&&dayNo(iso(new Date()))-prev<=1?run:0;
+  $('streak').textContent=streak;$('count').textContent=count;
+  $('stats').innerHTML=[
+    ['Left to save',money(GOAL-total)],['Numbers left',left],
+    ['Longest streak',best+(best===1?' day':' days')],['Average so far',money(count?total/count:0)],
+    ['Average needed from now',money(left?(GOAL-total)/left:0)],['Biggest saving',money(count?Math.max(...vals):0)]
+  ].map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('');
+
+  const m={};
+  dates.forEach(d=>m[d.slice(0,7)]=(m[d.slice(0,7)]||0)+picks[d]);
+  const top=Math.max(1,...Object.values(m));
+  $('months').innerHTML=Object.keys(m).sort().map(k=>{
+    const name=new Date(k+'-15').toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+    return '<div class="month"><span>'+name+'</span><div class="bar"><i style="width:'+m[k]/top*100+'%"></i></div><span>'+money(m[k])+'</span></div>';
+  }).join('')||'<p class="mute">No savings yet. Save your first amount to see it here.</p>';
+}
+
+$('save').onclick=()=>{
+  const d=$('date').value,n=Number($('amt').value);
+  if(!d||d>iso(new Date()))return say('Choose today or an earlier date.');
+  if(!Number.isInteger(n)||n<1||n>365)return say('Enter a whole number from 1 to 365.');
+  if(picks[d])return say('This date already has ₹'+picks[d]+'. Remove it first to change it.');
+  if(dateOf(n))return say('₹'+n+' is already used. Pick another number.');
+  picks[d]=n;const ok=store();$('amt').value='';render();
+  say('Saved ₹'+n+' for '+d+'.'+warn(ok));
+};
+$('undo').onclick=()=>{
+  const d=$('date').value,n=picks[d];
+  delete picks[d];const ok=store();$('amt').value=n;render();
+  say('Removed ₹'+n+' from '+d+'. Tap Save to put it back.'+warn(ok));
+};
+$('rand').onclick=()=>{
+  const used=new Set(Object.values(picks));
+  const free=Array.from({length:365},(_,i)=>i+1).filter(n=>!used.has(n));
+  if(!free.length)return say('All 365 numbers are done. You finished the challenge!');
+  $('amt').value=free[Math.floor(Math.random()*free.length)];render();
+  say('Tap Save if this amount works, or pick again.');
+};
+$('date').onchange=$('amt').oninput=()=>{say('');render();};
+$('export').onclick=async()=>{
+  const t=$('backup');t.value=JSON.stringify({picks});t.select();
+  try{await navigator.clipboard.writeText(t.value);$('bmsg').textContent='Backup copied.';}
+  catch(e){$('bmsg').textContent='Copy the selected text by hand.';}
+};
+$('import').onclick=()=>{
+  const text=$('backup').value.trim();
+  let p;
+  try{p=JSON.parse(text).picks;}catch(e){}
+  if(!valid(p))return $('bmsg').textContent='That isn’t a complete backup. Paste the whole text and try again.';
+  if(pendingRestore!==text){pendingRestore=text;return $('bmsg').textContent='This replaces your current progress. Tap Restore backup again to confirm.';}
+  picks=p;canSave=true;const ok=store();pendingRestore='';render();
+  $('bmsg').textContent='Progress restored.'+warn(ok);
+};
+
+$('date').value=$('date').max=iso(new Date());
+render();show();
+if(!canSave)say('Your stored progress couldn’t be read. Restore a copy from the Backup tab; new picks won’t be stored until then.');
+</script>
+</body>
+</html>
