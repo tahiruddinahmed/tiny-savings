@@ -38,7 +38,7 @@ import { cn } from '@/lib/utils';
 const KEY = 'gullak365';
 const GOAL = 66795;
 const TABS = [
-  { id: 'today', label: 'Today', title: 'Gullak 365', icon: PiggyBank },
+  { id: 'today', label: 'Today', title: 'Tiny Savings', icon: PiggyBank },
   { id: 'numbers', label: 'Numbers', title: 'Numbers', icon: Grid3x3 },
   { id: 'stats', label: 'Stats', title: 'Stats', icon: BarChart3 },
   { id: 'backup', label: 'Backup', title: 'Backup', icon: DatabaseBackup },
